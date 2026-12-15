@@ -1,11 +1,36 @@
 ---
 name: upgrade-dependencies
-description: Inventory or upgrade NuGet dependencies in relewise-sdk-csharp-extensions, preserve the published library's dependency ranges and target frameworks, validate builds, NUnit tests and the packed NuGet manifest, and prepare dependency-upgrade PRs when requested.
+description: Inventory or upgrade multi-targeted .NET library dependencies in relewise-sdk-csharp-extensions. Use for dependency audits, refreshes and upgrade PRs. Explicit upgrades include validation and shared Trello delivery by default.
 ---
 
 # Upgrade dependencies
 
+## Upgrade scope and delivery
+
+An explicit upgrade invocation authorizes Trello, commit, push and PR creation by default. Never publish packages, merge or deploy. Respect narrower requests.
+
+- Inventory or audit only: run read-only checks and stop before Git changes or external writes.
+- Local only: skip both handoffs, Trello and remote Git operations. Discover, apply and validate changes within the requested local scope, then report and stop.
+- Resume: verify the existing task, branch, diff and card. Preserve their identifiers and unrelated work. Continue at the first unfinished step, including validation and delivery even if the updated branch now looks current. Skip fresh-run preflight, discovery and branch creation.
+
+### New upgrade
+
+1. Apply repository preflight within scope. When a card is supplied, invoke **Start work** in the global `$deliver-pr-with-trello` skill with that card before discovery.
+2. Check for eligible updates without changing tracked files, using the policies below. Report failed discovery as incomplete. If no updates qualify, record the result on any supplied card and stop without creating a card, branch or PR.
+3. For eligible changes, resolve the run identity before creating anything. Check local and remote branches and all PRs including closed ones. If no card was supplied, invoke **Start work** now. Check matching cards for this repository before creating a new one. Resume a confirmed unfinished run or use the resolved identity for a new run. Require a card before implementation and for every PR.
+4. Create the selected branch before editing. Apply the repository upgrade rules and validation below.
+
+Use the local start date. Use `chore/upgrade-dependencies-yyyyMMdd`, PR title `chore: upgrade dependencies (yyyy-MM-dd)` and new card title `Upgrade dependencies (yyyy-MM-dd)` with the shared routing prefix. For another independent run that day use the next unused sequence across branches, PRs and cards, e.g. branch ending `-2` and both titles ending `(2026-12-15 #2)`. Never overwrite an existing branch.
+
+### Delivery
+
+After validation, review the diff. Pass only intended dependency and compatibility changes to **Deliver work** in `$deliver-pr-with-trello`, targeting `main`. Supply versions before and after, fixes, deferrals with reasons and validation results for the card and PR. Let the global skill own delivery and review. Report the branch, card and PR links when created.
+
+If the global skill is unavailable, stop before the first required handoff. Ask the user to sync the shared OneDrive folder `Development/Codex/.agents/skills/deliver-pr-with-trello` and expose it globally. On Windows, a directory junction at `$CODEX_HOME/skills/deliver-pr-with-trello` (default `~/.codex/skills/deliver-pr-with-trello`) can point to their local synced skill folder containing `SKILL.md`. Reload skills and resume. Never bypass the handoff.
+
 Maintain `Relewise.Client.Extensions.sln` as a multi-targeted NuGet library. Read any applicable `AGENTS.md` and honor the user's package exclusions and delivery scope. An inventory or local upgrade does not require a Trello card or Git delivery.
+
+For a new delivery branch verify origin and fast-forward main first. Keep generated PR text outside the repository.
 
 ## Repository compatibility contract
 
@@ -75,15 +100,6 @@ Inspect the newly generated `.nupkg` as a ZIP archive and read `Relewise.Client.
 Test-project references can override the library's minimum dependencies. If a library range or API usage changes, also validate the affected minimum and proposed supported dependency versions using an isolated project copy or consumer harness. Compile against the minimums for all applicable targets and exercise configuration binding, DI registration, and named-client behavior on a runnable compatible framework. Keep temporary version overrides out of the delivered project files. Report exactly which combinations were exercised; do not infer whole-range compatibility from the net10.0 test suite alone.
 
 Treat failed builds, tests, or pack checks as blocking for delivery unless the user explicitly accepts them. Report missing SDKs/runtimes or unavailable package feeds as incomplete validation, including the affected command. Keep generated reports and PR drafts outside source files; `artifacts/` is ignored.
-
-## Delivery when requested
-
-Do not commit, push, create a PR, publish a package, or merge merely because this skill was invoked. Follow the user's requested Git scope. When Git delivery is authorized:
-
-1. Inspect status and diff, preserve unrelated changes, and reuse an appropriate task branch. When starting from `main`, update it with fast-forward only before creating a branch such as `chore/upgrade-dependencies-yyyyMM`; never overwrite an existing branch.
-2. Commit only intended dependency and direct compatibility changes after validation, then push and create the requested PR type against the repository's verified base branch.
-3. Put the task's Trello URL first in the PR description when one is available. Do not block local work on a missing Trello URL; request it only if the selected delivery workflow requires it.
-4. For CLI delivery, write multiline PR text as UTF-8 to a temporary file outside the repository and pass it with `gh pr create --body-file`. Attach every created PR to the current chat using the available Codex artifact tool.
 
 ## Final report
 
